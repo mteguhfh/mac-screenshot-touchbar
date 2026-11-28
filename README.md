@@ -3,6 +3,8 @@
 Stop screenshots from piling up on the Desktop, and take them with one tap on the
 Touch Bar instead of `Cmd+Shift+4`.
 
+![Demo](assets/touchbar-screenshot.gif)
+
 Two changes, both reversible:
 
 - Screenshots save to `~/Pictures/Screenshots` instead of `~/Desktop`.
@@ -85,6 +87,8 @@ its defaults.
   ```
 - If your Mac had Siri on the control strip and you want it back, add it from
   System Settings > Keyboard > Touch Bar Settings > Customize Control Strip.
+- The demo GIF is generated, not recorded: `python3 assets/make_gif.py` (needs
+  Pillow). Edit the script if you want different colours or icons.
 
 ## Bahasa Indonesia
 
