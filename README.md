@@ -8,87 +8,128 @@ Touch Bar instead of `Cmd+Shift+4`.
 Two changes, both reversible:
 
 - Screenshots save to `~/Pictures/Screenshots` instead of `~/Desktop`.
-- A camera button is added to the Touch Bar control strip.
+- A camera button appears at the right end of the Touch Bar control strip.
 
-macOS has no checkbox for either. The save location is a hidden `defaults` key,
-and the Touch Bar control strip can only be edited by dragging icons in System
-Settings. Worse, writing the control strip preference by hand usually wipes every
-other button, because the whole list gets replaced. This script reads your current
-buttons first, then appends the camera button, so nothing else moves.
+macOS has no checkbox for either one. The save folder hides behind a `defaults`
+key, and the control strip can only be edited by dragging icons in System
+Settings. Writing that preference by hand normally wipes every other button,
+because the whole list gets replaced. This script reads the current buttons first,
+then appends the camera button, so nothing else moves.
 
 ## Requirements
 
 - macOS 10.12.2 or later
-- Touch Bar is optional. Without it, only the save location changes.
+- Touch Bar is optional. Without one, only the save folder changes.
+
+No admin password needed. No third party app.
 
 ## Install
 
 ```sh
 git clone https://github.com/mteguhfh/mac-screenshot-touchbar.git
 cd mac-screenshot-touchbar
-chmod +x install.sh uninstall.sh
 ./install.sh
 ```
 
-Use a different folder:
+Custom folder:
 
 ```sh
 ./install.sh ~/Documents/Screenshots
 ```
 
-The folder is created if missing. Run it again any time; it is idempotent and
-never adds the camera button twice.
+The folder is created if missing. Running it again is safe: the camera button is
+never added twice, and the rest of the control strip is left as it is.
 
-## What it does
+## Using it
+
+1. Tap the camera icon on the Touch Bar. It sits at the right end, next to Touch ID.
+2. Drag the area you want. Press `Esc` to cancel.
+3. The file lands in your folder, named like
+   `Screenshot 2026-11-29 at 01.33.20.png`.
+
+`Cmd+Shift+3`, `Cmd+Shift+4` and `Cmd+Shift+5` keep working exactly as before. This
+script adds a shortcut, it does not replace one.
+
+## Check and uninstall
+
+```sh
+./install.sh --check                  # what is configured right now
+./uninstall.sh                        # remove the camera button
+./uninstall.sh --reset-location       # also send screenshots back to ~/Desktop
+./install.sh --help                   # full usage
+```
+
+## FAQ
+
+**Did it remove Siri or my other buttons?**
+No. The script only appends the camera button. If your control strip had Siri,
+brightness, volume and mute, they stay where they were. The demo setup has no Siri
+because it was removed by hand before the screenshot was taken.
+
+**The camera icon is not on the Touch Bar.**
+Open System Settings > Keyboard > Touch Bar Settings and make sure "Touch Bar
+shows" is set to *App Controls with Control Strip*. Then run `./install.sh` again.
+Worst case, log out and back in: `ControlStrip` is a launch agent and picks the
+preference up at login.
+
+**Does it work on a Mac without a Touch Bar?**
+Yes for the folder part. The script detects the missing Touch Bar and leaves the
+control strip alone instead of writing junk preferences.
+
+**Where did my existing screenshots go?**
+Nowhere. The script never moves files. To tidy the Desktop yourself:
+
+```sh
+mv ~/Desktop/Screenshot*.png ~/Pictures/Screenshots/
+```
+
+**Do I need `sudo`?**
+No, and you should not use it. Touch Bar settings are per user, and `sudo` writes
+into root's preference domain where the Touch Bar never reads it.
+
+**Will a macOS update reset this?**
+Preferences usually survive. If the icon disappears after a major update, run
+`./install.sh` again. Nothing breaks by re-running it.
+
+**I use CleanShot, Shottr or another capture app.**
+Those apps have their own button and folder logic. This script only changes the
+system capture, so having both is fine, but only one of them owns the Touch Bar
+camera button. Uninstall this one if the other already covers it.
+
+**The camera button saved to the Desktop anyway.**
+Open the capture toolbar (`Cmd+Shift+5`), check *Options > Save to* and point it at
+the same folder. Some macOS versions keep a separate choice per capture mode. Then
+run `./install.sh --check` to confirm the preference is still in place.
+
+**Can two user accounts share this?**
+Run the script once per account. Preferences live in each user's home folder.
+
+## How it works
 
 | Step | Command | Effect |
 | --- | --- | --- |
-| 1 | `defaults write com.apple.screencapture location <folder>` | new screenshots land in that folder |
-| 2 | `killall SystemUIServer` | makes the capture agent pick up the new path |
-| 3 | `defaults export com.apple.controlstrip` + `PlistBuddy` | reads your existing control strip buttons |
+| 1 | `defaults write com.apple.screencapture location <folder>` | new screenshots land there |
+| 2 | `killall SystemUIServer` | capture agent reloads the path |
+| 3 | `defaults export com.apple.controlstrip` + `PlistBuddy` | reads your current control strip buttons, one by one |
 | 4 | `defaults write com.apple.controlstrip MiniCustomized -array ...` | appends `com.apple.system.screencapture`, keeps the rest |
 | 5 | `killall ControlStrip` | reloads the Touch Bar |
 
-If the control strip was never customized, the script seeds the stock set
-(brightness, volume, mute, Siri) before appending the camera button. Without that
-step, `-array-add` on a missing key would leave you with one lonely button.
+If the control strip was never customized, step 3 finds nothing and the script
+seeds the stock set (brightness, volume, mute, Siri) before appending. Without that
+step, `-array-add` on a missing key leaves you with a single lonely button, which is
+the usual way this trick goes wrong in forum posts.
 
-It skips step 3 to 5 when `ioreg` shows no `AppleMultitouchDevice`, so desktop Macs
-and non-Touch Bar MacBooks are safe.
-
-## Usage
-
-Tap the camera icon, then drag the area to capture. Press `Esc` to cancel. Files
-are named `Screenshot 2026-11-29 at 01.33.20.png` and go straight to your chosen
-folder.
-
-`Cmd+Shift+3`, `Cmd+Shift+4` and `Cmd+Shift+5` keep working. The script adds a
-shortcut, it does not replace one.
-
-## Uninstall
-
-```sh
-./uninstall.sh                  # remove the camera button
-./uninstall.sh --reset-location # also send screenshots back to ~/Desktop
-```
-
-The camera button is removed from the list and every other button is left alone.
-If the list ends up empty, the preference key is deleted and macOS falls back to
-its defaults.
+Reading the list needs one extra care: `PlistBuddy` prints an array as `Array {` plus
+`}` around the items, and `ioreg | grep -q` kills `ioreg` with SIGPIPE under
+`set -o pipefail`. Both are handled here.
 
 ## Notes
 
-- Do not run with `sudo`. The control strip preference is per user, and `sudo`
-  writes into root's preference domain where the Touch Bar never reads it.
-- Existing screenshots are not moved. Move them yourself if you want a clean
-  Desktop:
-  ```sh
-  mv ~/Desktop/Screenshot*.png ~/Pictures/Screenshots/
-  ```
-- If your Mac had Siri on the control strip and you want it back, add it from
-  System Settings > Keyboard > Touch Bar Settings > Customize Control Strip.
+- Existing screenshots are not moved or deleted.
+- If you want Siri back after a fresh install, add it from System Settings >
+  Keyboard > Touch Bar Settings > Customize Control Strip.
 - The demo GIF is generated, not recorded: `python3 assets/make_gif.py` (needs
-  Pillow). Edit the script if you want different colours or icons.
+  Pillow). Edit the script if you want other colors or icons.
 
 ## Bahasa Indonesia
 
@@ -99,11 +140,13 @@ karena seluruh daftar ditimpa. Script ini membaca tombol yang ada dulu, baru
 menambah tombol kamera di ujung kanan.
 
 ```sh
-./install.sh
+./install.sh              # pasang
+./install.sh --check      # cek kondisi sekarang
+./uninstall.sh            # lepas tombol kamera
 ```
 
-Selesai. Tap ikon kamera di Touch Bar, drag area, file masuk
-`~/Pictures/Screenshots`. Balik ke kondisi awal: `./uninstall.sh`.
+Setelah terpasang: tap ikon kamera di Touch Bar, drag area, file masuk
+`~/Pictures/Screenshots`. `Cmd+Shift+3/4/5` tetap berfungsi. Tidak perlu sudo.
 
 ## License
 
