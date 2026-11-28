@@ -25,6 +25,15 @@ No admin password needed. No third party app.
 
 ## Install
 
+With Homebrew:
+
+```sh
+brew install mteguhfh/tap/mac-screenshot-touchbar
+mac-screenshot-touchbar install
+```
+
+From source:
+
 ```sh
 git clone https://github.com/mteguhfh/mac-screenshot-touchbar.git
 cd mac-screenshot-touchbar
@@ -57,6 +66,14 @@ script adds a shortcut, it does not replace one.
 ./uninstall.sh                        # remove the camera button
 ./uninstall.sh --reset-location       # also send screenshots back to ~/Desktop
 ./install.sh --help                   # full usage
+```
+
+Installed with Homebrew, the same commands are subcommands:
+
+```sh
+mac-screenshot-touchbar check
+mac-screenshot-touchbar uninstall
+mac-screenshot-touchbar uninstall --reset-location
 ```
 
 ## FAQ

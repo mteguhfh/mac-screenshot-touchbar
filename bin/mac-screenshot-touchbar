@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR=""
+for candidate in "$SELF_DIR" "$SELF_DIR/.."; do
+  if [ -f "$candidate/install.sh" ] && [ -f "$candidate/uninstall.sh" ]; then
+    SCRIPT_DIR="$(cd "$candidate" && pwd)"
+    break
+  fi
+done
+
+if [ -z "$SCRIPT_DIR" ]; then
+  printf 'error: install.sh and uninstall.sh not found next to %s\n' "$0" >&2
+  exit 1
+fi
+
+usage() {
+  cat <<'EOF'
+mac-screenshot-touchbar
+
+Send screenshots to a folder of your choice and add a camera button to the
+Touch Bar control strip.
+
+Usage:
+  mac-screenshot-touchbar install [folder]   install, optional custom folder
+  mac-screenshot-touchbar check              show the current state
+  mac-screenshot-touchbar uninstall [--reset-location]
+                                             remove the camera button
+  mac-screenshot-touchbar help               this text
+
+Examples:
+  mac-screenshot-touchbar install
+  mac-screenshot-touchbar install ~/Documents/Screenshots
+  mac-screenshot-touchbar check
+
+Run as your own user, never with sudo.
+EOF
+}
+
+command="${1:-help}"
+if [ "$#" -gt 0 ]; then shift; fi
+
+case "$command" in
+  install) exec /bin/bash "$SCRIPT_DIR/install.sh" "$@" ;;
+  check) exec /bin/bash "$SCRIPT_DIR/install.sh" --check ;;
+  uninstall) exec /bin/bash "$SCRIPT_DIR/uninstall.sh" "$@" ;;
+  help|-h|--help) usage ;;
+  *)
+    printf 'error: unknown command %s\n\n' "$command" >&2
+    usage >&2
+    exit 1
+    ;;
+esac
