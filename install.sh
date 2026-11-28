@@ -147,5 +147,13 @@ printf '  1. tap the camera icon on the Touch Bar\n'
 printf '  2. drag the area you want, press Esc to cancel\n'
 printf '  3. the file lands in %s\n' "$TARGET"
 printf '\n'
-printf 'Cmd+Shift+3/4/5 still work. Check state with ./install.sh --check\n'
-printf 'Undo everything with ./uninstall.sh --reset-location\n'
+if command -v mac-screenshot-touchbar >/dev/null 2>&1; then
+  check_hint="mac-screenshot-touchbar check"
+  undo_hint="mac-screenshot-touchbar uninstall --reset-location"
+else
+  check_hint="./install.sh --check"
+  undo_hint="./uninstall.sh --reset-location"
+fi
+
+printf 'Cmd+Shift+3/4/5 still work. Check state with %s\n' "$check_hint"
+printf 'Undo everything with %s\n' "$undo_hint"
