@@ -72,7 +72,8 @@ clipboard_status="not installed"
 if [ -f "$CLIP_PLIST" ] || launchctl print "gui/$(id -u)/$CLIP_LABEL" >/dev/null 2>&1; then
   launchctl bootout "gui/$(id -u)/$CLIP_LABEL" >/dev/null 2>&1 || true
   launchctl unload "$CLIP_PLIST" >/dev/null 2>&1 || true
-  rm -f "$CLIP_PLIST" "$CLIP_DIR/screenshot-clipboard.sh"
+  rm -f "$CLIP_PLIST" "$CLIP_DIR/screenshot-clipboard.sh" \
+    "$CLIP_DIR/screenshot-clipboard-watch.swift" "$CLIP_DIR/screenshot-clipboard-watch"
   rm -f "$CLIP_STATE_DIR/last-copy" "$CLIP_STATE_DIR/error.log"
   rmdir "$CLIP_DIR" "$CLIP_STATE_DIR" 2>/dev/null || true
   clipboard_status="removed"

@@ -22,6 +22,8 @@ then appends the camera button, so nothing else moves.
 
 - macOS 10.12.2 or later
 - Touch Bar is optional. Without one, only the save folder changes.
+- Command Line Tools are optional: with them the clipboard watcher reacts in a
+  fraction of a second, without them the shell fallback takes over.
 
 No admin password needed. No third party app.
 
@@ -78,19 +80,20 @@ waiting for `Cmd+V`.
 ./install.sh --clipboard
 ```
 
-A launch agent watches the screenshot folder and copies the newest image. Expect
-one or two seconds between pressing the shortcut and being able to paste, because
-the capture has to finish writing the file first. Screen recordings (`.mov`) are
+A small watcher sits on the folder and copies the newest image, typically a quarter
+of a second after the capture finishes writing. Screen recordings (`.mov`) are
 ignored.
 
-The agent lives in `~/Library/LaunchAgents/local.mac-screenshot-touchbar.clipboard.plist`,
-the helper script in `~/.local/share/mac-screenshot-touchbar/`, and its state file in
-`~/.local/state/mac-screenshot-touchbar/`. Nothing runs as root, and the clipboard
-is only touched when a new screenshot appears. `./uninstall.sh` removes all three.
+The watcher is built once at install time with `swiftc`, which ships with the
+Command Line Tools (Homebrew needs them anyway). Without a compiler the install
+falls back to launchd folder events plus a shell helper: same result, a second or
+two slower.
 
-Folder events are the normal trigger. macOS sometimes coalesces or drops one, so the
-agent also checks every two minutes as a backstop; that check exits immediately when
-nothing new is there.
+The agent lives in `~/Library/LaunchAgents/local.mac-screenshot-touchbar.clipboard.plist`;
+the watcher, its Swift source and the shell fallback in
+`~/.local/share/mac-screenshot-touchbar/`; its state file in
+`~/.local/state/mac-screenshot-touchbar/`. Nothing runs as root, and the clipboard
+is only touched when a new screenshot appears. `./uninstall.sh` removes all of it.
 
 ## Check and uninstall
 
@@ -142,10 +145,15 @@ No. Clipboard copying is opt-in through `--clipboard`, because it overwrites
 whatever you had copied before. Without the flag nothing touches the clipboard.
 
 **I pressed the shortcut but paste is still empty.**
-Give it one or two seconds: the file has to finish writing before the agent can
-read it. If it stays empty, run `./install.sh --check` and look at the
-`clipboard copy` line. A status of `installed but not running` means the launch
+Paste apps read the clipboard the moment you press `Cmd+V`, so give the capture a
+moment to finish writing. If it stays empty, run `./install.sh --check` and look at
+the `clipboard copy` line. A status of `installed but not running` means the launch
 agent needs re-adding with `./install.sh --clipboard`.
+
+**Does it put the file path on the clipboard too?**
+No, only the image. That keeps paste working in image-aware apps such as chat and
+design tools. In a plain shell, paste the path from Finder (`Cmd+C` on the file) or
+drop the file onto the terminal window.
 
 **Will a macOS update reset this?**
 Preferences usually survive. If the icon disappears after a major update, run
@@ -173,7 +181,8 @@ Run the script once per account. Preferences live in each user's home folder.
 | 3 | `defaults export com.apple.controlstrip` + `PlistBuddy` | reads your current control strip buttons, one by one |
 | 4 | `defaults write com.apple.controlstrip MiniCustomized -array ...` | appends `com.apple.system.screencapture`, keeps the rest |
 | 5 | `killall ControlStrip` | reloads the Touch Bar |
-| 6 | launchd `WatchPaths` + `osascript ... set the clipboard` | optional, copies the newest screenshot after the folder changes |
+| 6 | compiled watcher + `NSPasteboard` | optional, puts the newest screenshot on the clipboard within a fraction of a second |
+| 7 | shell fallback (`osascript`) | only when `swiftc` is missing: folder events, a second or two slower |
 
 If the control strip was never customized, step 3 finds nothing and the script
 seeds the stock set (brightness, volume, mute, Siri) before appending. Without that
@@ -216,9 +225,9 @@ ditempel dengan `Cmd+V`, tanpa membuka folder:
 ./install.sh --clipboard
 ```
 
-File tetap tersimpan, clipboard ikut terisi. Beri jeda 1-2 detik setelah menekan
-shortcut, karena file harus selesai ditulis dulu. Fitur ini opsional karena akan
-menimpa isi clipboard sebelumnya. `./uninstall.sh` menghapus semuanya.
+File tetap tersimpan, clipboard ikut terisi. Biasanya siap ditempel sekitar
+seperempat detik setelah file selesai ditulis. Clipboard hanya berisi gambar, jadi
+tempel di terminal tidak menghasilkan apa pun. `./uninstall.sh` menghapus semuanya.
 
 ## License
 

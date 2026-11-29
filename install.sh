@@ -9,6 +9,7 @@ SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
 CLIP_LABEL="local.mac-screenshot-touchbar.clipboard"
 CLIP_DIR="$HOME/.local/share/mac-screenshot-touchbar"
 CLIP_SCRIPT="$CLIP_DIR/screenshot-clipboard.sh"
+CLIP_WATCHER="$CLIP_DIR/screenshot-clipboard-watch"
 CLIP_STATE="$HOME/.local/state/mac-screenshot-touchbar/last-copy"
 CLIP_PLIST="$HOME/Library/LaunchAgents/$CLIP_LABEL.plist"
 DEFAULT_ITEMS=(
@@ -56,16 +57,61 @@ clipboard_loaded() {
 }
 
 install_clipboard() {
-  local folder_xml script_xml state_xml
+  local folder_xml script_xml state_xml watcher_xml
   mkdir -p "$CLIP_DIR" "$(dirname "$CLIP_STATE")" "$(dirname "$CLIP_PLIST")"
   cp "$SELF_DIR/screenshot-clipboard.sh" "$CLIP_SCRIPT"
+  cp "$SELF_DIR/screenshot-clipboard-watch.swift" "$CLIP_DIR/screenshot-clipboard-watch.swift"
   chmod 0755 "$CLIP_SCRIPT"
+
+  # The compiled watcher reacts in about a tenth of a second. Homebrew already
+  # needs the command line tools, so the compiler is normally there.
+  rm -f "$CLIP_WATCHER"
+  if command -v swiftc >/dev/null 2>&1; then
+    swiftc -O -suppress-warnings -o "$CLIP_WATCHER" "$CLIP_DIR/screenshot-clipboard-watch.swift" >/dev/null 2>&1 || \
+      rm -f "$CLIP_WATCHER"
+  fi
 
   folder_xml="$(xml_escape "$TARGET")"
   script_xml="$(xml_escape "$CLIP_SCRIPT")"
   state_xml="$(xml_escape "$CLIP_STATE")"
 
-  cat > "$CLIP_PLIST" <<PLIST
+  # Seed before the agent starts, so a screenshot taken right after install is
+  # still newer than the recorded time.
+  if [ ! -f "$CLIP_STATE" ]; then
+    printf '%s\t\n' "$(date +%s)" > "$CLIP_STATE"
+  fi
+
+  launchctl bootout "gui/$(id -u)/$CLIP_LABEL" >/dev/null 2>&1 || true
+
+  if [ -x "$CLIP_WATCHER" ]; then
+    watcher_xml="$(xml_escape "$CLIP_WATCHER")"
+    cat > "$CLIP_PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>$CLIP_LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$watcher_xml</string>
+    <string>$folder_xml</string>
+    <string>$state_xml</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>3</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>
+PLIST
+  else
+    # No compiler: launchd folder events plus a shell helper instead.
+    cat > "$CLIP_PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -94,8 +140,8 @@ install_clipboard() {
 </dict>
 </plist>
 PLIST
+  fi
 
-  launchctl bootout "gui/$(id -u)/$CLIP_LABEL" >/dev/null 2>&1 || true
   if ! launchctl bootstrap "gui/$(id -u)" "$CLIP_PLIST" >/dev/null 2>&1; then
     launchctl load -w "$CLIP_PLIST" >/dev/null 2>&1 || true
   fi
@@ -169,7 +215,11 @@ if [ "$MODE" = "check" ]; then
   fi
 
   if clipboard_loaded; then
-    printf 'clipboard copy    : on\n'
+    if [ -x "$CLIP_WATCHER" ]; then
+      printf 'clipboard copy    : on, fast watcher\n'
+    else
+      printf 'clipboard copy    : on, launchd folder watch\n'
+    fi
   elif [ -f "$CLIP_PLIST" ]; then
     printf 'clipboard copy    : installed but not running, run ./install.sh --clipboard\n'
   else
@@ -214,7 +264,11 @@ fi
 if [ "$CLIPBOARD" -eq 1 ] || clipboard_loaded; then
   install_clipboard
   if clipboard_loaded; then
-    clipboard_status="on, new screenshots are ready to paste"
+    if [ -x "$CLIP_WATCHER" ]; then
+      clipboard_status="on, ready about a tenth of a second after the shortcut"
+    else
+      clipboard_status="on, ready a second or two after the shortcut"
+    fi
   else
     clipboard_status="failed to start, run ./install.sh --check for details"
   fi

@@ -48,8 +48,18 @@ case "$last_mtime" in
   ''|*[!0-9]*) last_mtime=0 ;;
 esac
 
-# The capture finishes writing a moment after the folder changes.
-sleep 1
+# The capture writes the file in pieces, so wait until its size stops moving
+# before reading it. This keeps the delay short, usually a few hundred ms.
+wait_stable() {
+  local target="$1" before after
+  for _ in 1 2 3 4 5 6; do
+    before="$(stat -f %z "$target" 2>/dev/null)" || return 1
+    sleep 0.15
+    after="$(stat -f %z "$target" 2>/dev/null)" || return 1
+    [ "$before" = "$after" ] && return 0
+  done
+  return 0
+}
 
 candidate=""
 candidate_mtime=0
@@ -70,13 +80,14 @@ done < <(list_images | sort)
 
 [ -n "$candidate" ] || exit 0
 
-for _ in 1 2 3; do
-  if osascript -e "set the clipboard to (read (POSIX file \"$candidate\") as «class PNGf»)" >/dev/null 2>&1; then
-    printf '%s\t%s\n' "$candidate_mtime" "${candidate##*/}" > "$state"
-    exit 0
-  fi
-  sleep 1
-done
+# Files fully written long ago are stable immediately; a fresh capture needs the
+# check above.
+wait_stable "$candidate" || true
+
+if osascript -e "set the clipboard to (read (POSIX file \"$candidate\") as «class PNGf»)" >/dev/null 2>&1; then
+  printf '%s\t%s\n' "$candidate_mtime" "${candidate##*/}" > "$state"
+  exit 0
+fi
 
 printf 'failed to copy %s\n' "$candidate" >> "$(dirname "$state")/error.log" 2>/dev/null || true
 exit 1
