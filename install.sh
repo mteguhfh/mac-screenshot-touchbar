@@ -86,7 +86,9 @@ install_clipboard() {
   <key>RunAtLoad</key>
   <false/>
   <key>ThrottleInterval</key>
-  <integer>3</integer>
+  <integer>1</integer>
+  <key>StartInterval</key>
+  <integer>120</integer>
   <key>ProcessType</key>
   <string>Background</string>
 </dict>

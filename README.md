@@ -88,6 +88,10 @@ the helper script in `~/.local/share/mac-screenshot-touchbar/`, and its state fi
 `~/.local/state/mac-screenshot-touchbar/`. Nothing runs as root, and the clipboard
 is only touched when a new screenshot appears. `./uninstall.sh` removes all three.
 
+Folder events are the normal trigger. macOS sometimes coalesces or drops one, so the
+agent also checks every two minutes as a backstop; that check exits immediately when
+nothing new is there.
+
 ## Check and uninstall
 
 ```sh
