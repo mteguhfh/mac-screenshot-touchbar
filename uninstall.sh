@@ -4,6 +4,10 @@ set -euo pipefail
 DOMAIN="com.apple.controlstrip"
 KEY="MiniCustomized"
 ITEM="com.apple.system.screencapture"
+CLIP_LABEL="local.mac-screenshot-touchbar.clipboard"
+CLIP_DIR="$HOME/.local/share/mac-screenshot-touchbar"
+CLIP_PLIST="$HOME/Library/LaunchAgents/$CLIP_LABEL.plist"
+CLIP_STATE_DIR="$HOME/.local/state/mac-screenshot-touchbar"
 RESET_LOCATION=0
 
 usage() {
@@ -16,7 +20,8 @@ Usage:
   ./uninstall.sh --help             this text
 
 Every other control strip button is kept. If the list ends up empty, the
-preference key is deleted and macOS falls back to its own defaults.
+preference key is deleted and macOS falls back to its own defaults. The
+clipboard helper is removed too when it was installed.
 EOF
 }
 
@@ -62,6 +67,17 @@ killall ControlStrip 2>/dev/null || true
 
 printf 'touch bar         : camera button removed\n'
 printf 'other buttons     : %s\n' "${kept[*]:-stock macOS defaults}"
+
+clipboard_status="not installed"
+if [ -f "$CLIP_PLIST" ] || launchctl print "gui/$(id -u)/$CLIP_LABEL" >/dev/null 2>&1; then
+  launchctl bootout "gui/$(id -u)/$CLIP_LABEL" >/dev/null 2>&1 || true
+  launchctl unload "$CLIP_PLIST" >/dev/null 2>&1 || true
+  rm -f "$CLIP_PLIST" "$CLIP_DIR/screenshot-clipboard.sh"
+  rm -f "$CLIP_STATE_DIR/last-copy" "$CLIP_STATE_DIR/error.log"
+  rmdir "$CLIP_DIR" "$CLIP_STATE_DIR" 2>/dev/null || true
+  clipboard_status="removed"
+fi
+printf 'clipboard copy    : %s\n' "$clipboard_status"
 
 if [ "$RESET_LOCATION" -eq 1 ]; then
   defaults delete com.apple.screencapture location 2>/dev/null || true

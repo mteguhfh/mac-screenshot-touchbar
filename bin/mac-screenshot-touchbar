@@ -23,7 +23,8 @@ Send screenshots to a folder of your choice and add a camera button to the
 Touch Bar control strip.
 
 Usage:
-  mac-screenshot-touchbar install [folder]   install, optional custom folder
+  mac-screenshot-touchbar install [--clipboard] [folder]
+                                             install, optional clipboard copy
   mac-screenshot-touchbar check              show the current state
   mac-screenshot-touchbar uninstall [--reset-location]
                                              remove the camera button
@@ -32,6 +33,7 @@ Usage:
 Examples:
   mac-screenshot-touchbar install
   mac-screenshot-touchbar install ~/Documents/Screenshots
+  mac-screenshot-touchbar install --clipboard
   mac-screenshot-touchbar check
 
 Run as your own user, never with sudo.

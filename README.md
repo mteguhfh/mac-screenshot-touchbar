@@ -5,10 +5,12 @@ Touch Bar instead of `Cmd+Shift+4`.
 
 ![Demo](assets/touchbar-screenshot.gif)
 
-Two changes, both reversible:
+Three changes, all reversible:
 
 - Screenshots save to `~/Pictures/Screenshots` instead of `~/Desktop`.
 - A camera button appears at the right end of the Touch Bar control strip.
+- Optional: every new screenshot is copied to the clipboard, so `Cmd+V` works
+  right away without opening the folder.
 
 macOS has no checkbox for either one. The save folder hides behind a `defaults`
 key, and the control strip can only be edited by dragging icons in System
@@ -46,6 +48,12 @@ Custom folder:
 ./install.sh ~/Documents/Screenshots
 ```
 
+Add clipboard copy:
+
+```sh
+./install.sh --clipboard
+```
+
 The folder is created if missing. Running it again is safe: the camera button is
 never added twice, and the rest of the control strip is left as it is.
 
@@ -58,6 +66,27 @@ never added twice, and the rest of the control strip is left as it is.
 
 `Cmd+Shift+3`, `Cmd+Shift+4` and `Cmd+Shift+5` keep working exactly as before. This
 script adds a shortcut, it does not replace one.
+
+## Clipboard copy
+
+macOS only fills the clipboard when you add `Ctrl` to the shortcut
+(`Cmd+Ctrl+Shift+3`), and then nothing is saved to disk. `--clipboard` gives you
+both: the file still lands in your folder, and the newest screenshot is already
+waiting for `Cmd+V`.
+
+```sh
+./install.sh --clipboard
+```
+
+A launch agent watches the screenshot folder and copies the newest image. Expect
+one or two seconds between pressing the shortcut and being able to paste, because
+the capture has to finish writing the file first. Screen recordings (`.mov`) are
+ignored.
+
+The agent lives in `~/Library/LaunchAgents/local.mac-screenshot-touchbar.clipboard.plist`,
+the helper script in `~/.local/share/mac-screenshot-touchbar/`, and its state file in
+`~/.local/state/mac-screenshot-touchbar/`. Nothing runs as root, and the clipboard
+is only touched when a new screenshot appears. `./uninstall.sh` removes all three.
 
 ## Check and uninstall
 
@@ -104,6 +133,16 @@ mv ~/Desktop/Screenshot*.png ~/Pictures/Screenshots/
 No, and you should not use it. Touch Bar settings are per user, and `sudo` writes
 into root's preference domain where the Touch Bar never reads it.
 
+**Does it copy screenshots to the clipboard by default?**
+No. Clipboard copying is opt-in through `--clipboard`, because it overwrites
+whatever you had copied before. Without the flag nothing touches the clipboard.
+
+**I pressed the shortcut but paste is still empty.**
+Give it one or two seconds: the file has to finish writing before the agent can
+read it. If it stays empty, run `./install.sh --check` and look at the
+`clipboard copy` line. A status of `installed but not running` means the launch
+agent needs re-adding with `./install.sh --clipboard`.
+
 **Will a macOS update reset this?**
 Preferences usually survive. If the icon disappears after a major update, run
 `./install.sh` again. Nothing breaks by re-running it.
@@ -130,6 +169,7 @@ Run the script once per account. Preferences live in each user's home folder.
 | 3 | `defaults export com.apple.controlstrip` + `PlistBuddy` | reads your current control strip buttons, one by one |
 | 4 | `defaults write com.apple.controlstrip MiniCustomized -array ...` | appends `com.apple.system.screencapture`, keeps the rest |
 | 5 | `killall ControlStrip` | reloads the Touch Bar |
+| 6 | launchd `WatchPaths` + `osascript ... set the clipboard` | optional, copies the newest screenshot after the folder changes |
 
 If the control strip was never customized, step 3 finds nothing and the script
 seeds the stock set (brightness, volume, mute, Siri) before appending. Without that
@@ -164,6 +204,17 @@ menambah tombol kamera di ujung kanan.
 
 Setelah terpasang: tap ikon kamera di Touch Bar, drag area, file masuk
 `~/Pictures/Screenshots`. `Cmd+Shift+3/4/5` tetap berfungsi. Tidak perlu sudo.
+
+Tambahkan `--clipboard` kalau ingin setiap screenshot baru langsung bisa
+ditempel dengan `Cmd+V`, tanpa membuka folder:
+
+```sh
+./install.sh --clipboard
+```
+
+File tetap tersimpan, clipboard ikut terisi. Beri jeda 1-2 detik setelah menekan
+shortcut, karena file harus selesai ditulis dulu. Fitur ini opsional karena akan
+menimpa isi clipboard sebelumnya. `./uninstall.sh` menghapus semuanya.
 
 ## License
 
