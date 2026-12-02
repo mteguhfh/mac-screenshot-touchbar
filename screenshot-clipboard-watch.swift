@@ -78,7 +78,12 @@ func copy(_ shot: Shot) -> Bool {
 
   let pasteboard = NSPasteboard.general
   pasteboard.clearContents()
-  return pasteboard.setData(data, forType: .png)
+  let pngOK = pasteboard.setData(data, forType: .png)
+  // Also expose the file itself, so terminals and editors that look for a file
+  // reference can attach the screenshot instead of ignoring the image.
+  pasteboard.setString(shot.url.absoluteString, forType: .fileURL)
+  pasteboard.setString(shot.url.path, forType: .string)
+  return pngOK
 }
 
 let queue = DispatchQueue(label: "screenshot-clipboard")

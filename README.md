@@ -151,9 +151,10 @@ the `clipboard copy` line. A status of `installed but not running` means the lau
 agent needs re-adding with `./install.sh --clipboard`.
 
 **Does it put the file path on the clipboard too?**
-No, only the image. That keeps paste working in image-aware apps such as chat and
-design tools. In a plain shell, paste the path from Finder (`Cmd+C` on the file) or
-drop the file onto the terminal window.
+With the compiled watcher, yes: the clipboard carries the image plus the file URL
+and the absolute path. Image-aware apps still paste the image, while terminals and
+editors that look for a file reference can attach the screenshot. The launchd
+shell fallback (no Swift compiler) puts only the image on the clipboard.
 
 **Will a macOS update reset this?**
 Preferences usually survive. If the icon disappears after a major update, run
