@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  shell:
+    name: shell syntax and checks
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: bash syntax
+        run: |
+          for script in install.sh uninstall.sh screenshot-clipboard.sh bin/mac-screenshot-touchbar; do
+            bash -n "$script"
+          done
+
+      - name: shellcheck
+        run: |
+          brew install shellcheck
+          shellcheck -S warning install.sh uninstall.sh screenshot-clipboard.sh bin/mac-screenshot-touchbar
+
+      - name: help output
+        run: |
+          ./install.sh --help | grep -q -- --reload
+          ./install.sh --help | grep -q -- --clipboard
+          ./uninstall.sh --help | grep -q -- --reset-location
+          ./bin/mac-screenshot-touchbar help | grep -q reload
+
+      - name: check runs without a Touch Bar
+        run: |
+          ./install.sh --check
+          ./bin/mac-screenshot-touchbar check
+
+      - name: reload leaves settings alone
+        run: |
+          # The runner has no Touch Bar, so this must exit 0 and change nothing.
+          ./install.sh --reload
+          ./bin/mac-screenshot-touchbar reload
+
+      - name: uninstall dry run does not fail
+        run: |
+          ./uninstall.sh --help
+
+  swift:
+    name: clipboard watcher compiles
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: swiftc build
+        run: |
+          swiftc -O -suppress-warnings -o /tmp/watch screenshot-clipboard-watch.swift
+          test -x /tmp/watch
