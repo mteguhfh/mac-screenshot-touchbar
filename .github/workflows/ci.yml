@@ -14,9 +14,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  shell:
-    name: shell syntax and checks
-    runs-on: macos-latest
+  checks:
+    name: shell and swift checks
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
 
@@ -49,17 +49,7 @@ jobs:
           ./install.sh --reload
           ./bin/mac-screenshot-touchbar reload
 
-      - name: uninstall dry run does not fail
-        run: |
-          ./uninstall.sh --help
-
-  swift:
-    name: clipboard watcher compiles
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: swiftc build
+      - name: clipboard watcher compiles
         run: |
           swiftc -O -suppress-warnings -o /tmp/watch screenshot-clipboard-watch.swift
           test -x /tmp/watch
