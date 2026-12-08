@@ -22,6 +22,10 @@ Usage:
 Every other control strip button is kept. If the list ends up empty, the
 preference key is deleted and macOS falls back to its own defaults. The
 clipboard helper is removed too when it was installed.
+
+The camera button can also vanish when it is still configured, because the
+Touch Bar has not re-read the setting. That is not an uninstall problem: run
+./install.sh --reload (or mac-screenshot-touchbar reload) instead.
 EOF
 }
 

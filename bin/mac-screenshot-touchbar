@@ -26,6 +26,7 @@ Usage:
   mac-screenshot-touchbar install [--clipboard] [folder]
                                              install, optional clipboard copy
   mac-screenshot-touchbar check              show the current state
+  mac-screenshot-touchbar reload             restart the Touch Bar, keep settings
   mac-screenshot-touchbar uninstall [--reset-location]
                                              remove the camera button
   mac-screenshot-touchbar help               this text
@@ -46,6 +47,7 @@ if [ "$#" -gt 0 ]; then shift; fi
 case "$command" in
   install) exec /bin/bash "$SCRIPT_DIR/install.sh" "$@" ;;
   check) exec /bin/bash "$SCRIPT_DIR/install.sh" --check ;;
+  reload) exec /bin/bash "$SCRIPT_DIR/install.sh" --reload ;;
   uninstall) exec /bin/bash "$SCRIPT_DIR/uninstall.sh" "$@" ;;
   help|-h|--help) usage ;;
   *)

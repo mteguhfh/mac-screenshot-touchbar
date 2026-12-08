@@ -34,12 +34,14 @@ Usage:
   ./install.sh [folder]     install, optionally with a custom folder
   ./install.sh --clipboard  also copy every new screenshot to the clipboard
   ./install.sh --check      show what is configured right now
+  ./install.sh --reload     restart the Touch Bar without touching any setting
   ./install.sh --help       this text
 
 Examples:
   ./install.sh
   ./install.sh ~/Documents/Screenshots
   ./install.sh --clipboard
+  ./install.sh --reload
 
 Existing control strip buttons are kept. The camera button is appended at the
 right end, next to Touch ID. Run as your own user, never with sudo.
@@ -151,6 +153,7 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
     --check) MODE="check"; shift ;;
+    --reload) MODE="reload"; shift ;;
     --clipboard) CLIPBOARD=1; shift ;;
     -*) fail "unknown option $1 (try --help)" ;;
     *)
@@ -185,6 +188,32 @@ has_touch_bar() {
 
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
+
+if [ "$MODE" = "reload" ]; then
+  # A stale ControlStrip process is the usual reason a correctly configured
+  # camera button still does not show up. Restarting it re-reads the preference.
+  if ! has_touch_bar "$tmpdir/ioreg.txt"; then
+    printf 'touch bar         : no Touch Bar on this Mac, nothing to reload\n'
+    exit 0
+  fi
+  killall ControlStrip 2>/dev/null || true
+  # TouchBarServer only exists when the bar is misbehaving; a failed kill is fine.
+  killall TouchBarServer 2>/dev/null || true
+  current_items=()
+  if defaults export "$DOMAIN" "$tmpdir/prefs.plist" 2>/dev/null; then
+    while IFS= read -r line; do current_items+=("$line"); done < <(read_strip_items "$tmpdir/prefs.plist")
+  fi
+  camera="missing"
+  for item in ${current_items[@]+"${current_items[@]}"}; do
+    if [ "$item" = "$ITEM" ]; then camera="installed"; fi
+  done
+  printf 'touch bar         : reloaded\n'
+  printf 'camera button     : %s\n' "$camera"
+  if [ "$camera" = "missing" ]; then
+    printf '                    not in the control strip, run ./install.sh to add it\n'
+  fi
+  exit 0
+fi
 
 if [ "$MODE" = "check" ]; then
   current="$(defaults read com.apple.screencapture location 2>/dev/null || printf '%s' "$HOME/Desktop")"

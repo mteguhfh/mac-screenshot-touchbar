@@ -99,6 +99,7 @@ is only touched when a new screenshot appears. `./uninstall.sh` removes all of i
 
 ```sh
 ./install.sh --check                  # what is configured right now
+./install.sh --reload                 # restart the Touch Bar, keep every setting
 ./uninstall.sh                        # remove the camera button
 ./uninstall.sh --reset-location       # also send screenshots back to ~/Desktop
 ./install.sh --help                   # full usage
@@ -108,6 +109,7 @@ Installed with Homebrew, the same commands are subcommands:
 
 ```sh
 mac-screenshot-touchbar check
+mac-screenshot-touchbar reload
 mac-screenshot-touchbar uninstall
 mac-screenshot-touchbar uninstall --reset-location
 ```
@@ -120,10 +122,12 @@ brightness, volume and mute, they stay where they were. The demo setup has no Si
 because it was removed by hand before the screenshot was taken.
 
 **The camera icon is not on the Touch Bar.**
-Open System Settings > Keyboard > Touch Bar Settings and make sure "Touch Bar
-shows" is set to *App Controls with Control Strip*. Then run `./install.sh` again.
-Worst case, log out and back in: `ControlStrip` is a launch agent and picks the
-preference up at login.
+Run `./install.sh --reload` first. A correctly saved setting still does not show
+until the `ControlStrip` process re-reads it, and `killall ControlStrip` is all
+that takes. Then open System Settings > Keyboard > Touch Bar Settings and make
+sure "Touch Bar shows" is set to *App Controls with Control Strip*. Worst case,
+log out and back in: `ControlStrip` is a launch agent and picks the preference up
+at login.
 
 **Does it work on a Mac without a Touch Bar?**
 Yes for the folder part. The script detects the missing Touch Bar and leaves the
@@ -213,6 +217,7 @@ menambah tombol kamera di ujung kanan.
 ```sh
 ./install.sh              # pasang
 ./install.sh --check      # cek kondisi sekarang
+./install.sh --reload     # restart Touch Bar, setelan tidak berubah
 ./uninstall.sh            # lepas tombol kamera
 ```
 
